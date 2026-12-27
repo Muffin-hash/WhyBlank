@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>WhyBlank</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;color:#1b2b2b;background:#fff}
+.note{background:#fff6d6;border-left:4px solid #c99700;padding:8px 12px;margin:8px 0}
+.scroll{overflow:auto;max-height:65vh}table{border-collapse:collapse;margin:8px 0;width:100%}
+th,td{border:1px solid #ccd6d6;padding:4px 8px;text-align:left;vertical-align:top}
+th{background:#e8f0ef;position:sticky;top:0}select,input{margin:0 8px 8px 0;padding:4px}
+</style></head><body>
+<h1>WhyBlank</h1>
+<div class="note">A missing value is <b>not zero</b> and is <b>not by itself a violation</b>.
+Violation codes shown are copied from ECHO records. Check important findings with ECHO and the
+permitting authority. This is not an official EPA product.</div>
+<div id="source"></div>
+<h2>All expected values by status</h2><table id="summary"></table>
+<h2>Missing or flagged values</h2>
+<select id="f_status"></select><select id="f_reason_group"></select><select id="f_npdes_id"></select>
+<input id="q" placeholder="Search outfall, pollutant, date..."><div id="count"></div>
+<div class="scroll"><table id="rows"></table></div>
+<h2>Possible period gaps (no row at all)</h2><div id="gapcount"></div>
+<div class="scroll"><table id="gaps"></table></div>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id);
+function table(el,cols,rows){el.textContent='';const h=el.insertRow();
+ cols.forEach(c=>{const t=document.createElement('th');t.textContent=c.replaceAll('_',' ');h.appendChild(t)});
+ rows.forEach(r=>{const tr=el.insertRow();cols.forEach(c=>tr.insertCell().textContent=r[c]??'')})}
+const sources=D.meta.sources.map(s=>s.file+' (SHA-256 '+s.sha256.slice(0,12)+'...)').join('; ');
+$('source').textContent='Source: '+sources+' | as of '+D.meta.as_of+' | run '+D.meta.run_utc;
+table($('summary'),['status','count','meaning'],
+ Object.entries(D.counts).map(([s,n])=>({status:s,count:n,meaning:D.help[s]})));
+const F=['status','reason_group','npdes_id'];
+F.forEach(f=>{const s=$('f_'+f);s.add(new Option('All '+f.replaceAll('_',' '),''));
+ [...new Set(D.missing.map(r=>r[f]).filter(Boolean))].sort().forEach(v=>s.add(new Option(v,v)));s.onchange=draw});
+function draw(){const q=$('q').value.toLowerCase();
+ const rows=D.missing.filter(r=>F.every(f=>!$('f_'+f).value||r[f]===$('f_'+f).value)&&
+  (!q||Object.values(r).join(' ').toLowerCase().includes(q)));
+ $('count').textContent=rows.length+' rows match. Loaded '+D.missing.length+' of '+D.missingTotal+
+  ' (the CSV and database hold all).';
+ table($('rows'),['npdes_id','perm_feature_nmbr','parameter_desc','monitoring_period_end_date',
+  'statistical_base_short_desc','value_type_code','status','nodi_code','reason','violation_code','rule'],
+  rows.slice(0,1000))}
+$('q').oninput=draw;draw();
+$('gapcount').textContent=D.gapTotal+' possible gaps. These are leads to check, not findings. '+
+ D.meta.series_skipped_for_gap_check+' series were not checked (seasonal, irregular or too short).';
+table($('gaps'),['npdes_id','perm_feature_nmbr','parameter_desc','expected_period_end','cadence_months',
+ 'statistical_base_code','value_type_code'],D.gaps.slice(0,1000));
+</script></body></html>
